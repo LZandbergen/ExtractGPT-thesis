@@ -87,10 +87,10 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
             llm = HuggingFacePipeline(pipeline=pipe)
         elif 'Meta-Llama-3' in task_dict['model']:
 
-            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/ceph/alebrink/cache")
+            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
                 task_dict['model'],
-                cache_dir="/ceph/alebrink/cache",
+                cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache",
                 torch_dtype=torch.float16,
                 device_map="auto",
             )

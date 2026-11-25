@@ -6,6 +6,11 @@
 /deprecated/
 /meta_models/
 /runs/
+/cache/
+logs/
 *.faiss
 *.pkl
 data/faiss_indexes/
+.*
+__pycache__/
+*.egg-info

@@ -1,7 +1,19 @@
-#!/usr/bin/env bash
+#!/bin/bash
+#SBATCH --account=das
+#SBATCH --partition=das-prio,das
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=lars.zandbergen@ru.nl
+#SBATCH --qos=das-small
+#SBATCH --cpus-per-task=4
+#SBATCH --mem=10G
+#SBATCH --gres=gpu:1
+#SBATCH --time=1:00:00
+#SBATCH --output=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.out
+#SBATCH --error=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.err
 
-export PYTHONPATH=/ceph/alebrink/01_projects/ExtractGPT/
-export CUDA_VISIBLE_DEVICES=0,2,4,7
+export CUDA_VISIBLE_DEVICES=0
+source /vol/csedu-nobackup/project/lzandbergen/ExtractGPT/.Extract_venv/bin/activate
+
 # Run experiments using training data
 datasets=( "ae-110k" )
 model="gpt-4-1106-preview" # "gpt-4-0613" ,
@@ -12,8 +24,8 @@ no_example_values=5
 schema_type="json_schema"
 
 
-model=meta-llama/Meta-Llama-3-70B-Instruct
-model_name=meta-llama_Meta-Llama-3-70B-Instruct
+model=meta-llama/Meta-Llama-3-8B-Instruct
+model_name=meta-llama_Meta-Llama-3-8B-Instruct
 
 #for dataset in "${datasets[@]}"
 #do
@@ -35,9 +47,10 @@ schema_types=( "json_schema" "compact" )
 train_percentage=0.2
 
 #
-## Run Meta-Llama-3-70B-Instruct experiments for all datasets
+## Run Meta-Llama-3-8B-Instruct experiments for all datasets
 for dataset in "${datasets[@]}"
 do
+    mkdir -p "logs/${dataset}"
     #python prompts/1_zero_shot_list/zero_shot_list.py --dataset $dataset --model $model --verbose True > logs/${dataset}/zero_shot_list_${dataset}_${model_name}.log
 
     for schema_type in "${schema_types[@]}"

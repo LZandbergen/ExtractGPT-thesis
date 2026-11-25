@@ -50,7 +50,7 @@ def main(dataset, model, verbose):
     else:
         if 'StableBeluga' in task_dict['model']:
             tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], use_fast=False,
-                                                      cache_dir="/ceph/alebrink/cache")
+                                                      cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(task_dict['model'], torch_dtype=torch.float16,
                                                          low_cpu_mem_usage=True, device_map="auto")
             model.tie_weights()

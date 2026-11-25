@@ -53,7 +53,7 @@ def main(dataset, model, verbose, schema_type):
             tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], use_fast=False)
             model = AutoModelForCausalLM.from_pretrained(task_dict['model'], torch_dtype=torch.float16,
                                                          low_cpu_mem_usage=True, device_map="auto",
-                                                         cache_dir="/ceph/alebrink/cache")
+                                                         cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model.tie_weights()
 
             pipe = pipeline(
@@ -73,10 +73,10 @@ def main(dataset, model, verbose, schema_type):
             llm = HuggingFacePipeline(pipeline=pipe)
         elif 'Meta-Llama-3' in task_dict['model']:
 
-            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/ceph/alebrink/cache")
+            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
                 task_dict['model'],
-                cache_dir="/ceph/alebrink/cache",
+                cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache",
                 torch_dtype=torch.float16,
                 device_map="auto",
             )
