@@ -11,7 +11,7 @@
 #SBATCH --output=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.out
 #SBATCH --error=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.err
 
-export CUDA_VISIBLE_DEVICES=0
+# export CUDA_VISIBLE_DEVICES=0
 source /vol/csedu-nobackup/project/lzandbergen/ExtractGPT/.Extract_venv/bin/activate
 
 # Run experiments using training data

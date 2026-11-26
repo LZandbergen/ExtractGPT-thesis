@@ -86,7 +86,7 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
                 "text-generation", model=model, tokenizer=tokenizer, max_new_tokens=256, temperature=0, use_cache=True)
             llm = HuggingFacePipeline(pipeline=pipe)
         elif 'Meta-Llama-3' in task_dict['model']:
-
+            print('Loading Meta-Llama-3 model...')
             tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
                 task_dict['model'],
@@ -113,7 +113,7 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
             print('Unknown model!')
 
 
-    default_llm = ChatOpenAI(model_name='gpt-3.5-turbo-0613', temperature=0)
+    # default_llm = ChatOpenAI(model_name='gpt-3.5-turbo-0613', temperature=0)
 
     # Save populated task and make sure that it is saved in the correct folder!
     save_populated_task(task_dict['task_name'], task_dict)
@@ -140,7 +140,7 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
 
         chain = LLMChain(
             prompt=prompt_meta_model,
-            llm=default_llm,
+            llm=llm,
             verbose=verbose
         )
         #chain_meta_model = create_structured_output_chain(ProductCategory, llm, prompt_meta_model, verbose=True)
@@ -198,7 +198,7 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
     verification_prompt = ChatPromptTemplate(messages=verification_prompt_list)
     verification_chain = LLMChain(
         prompt=verification_prompt,
-        llm=default_llm,
+        llm=llm,
         verbose=verbose
     )
 
@@ -209,7 +209,7 @@ def main(dataset, model, verbose, with_containment, with_validation_error_handli
     error_handling_prompt = ChatPromptTemplate(messages=error_handling_prompt_list)
     error_handling_chain = LLMChain(
         prompt=error_handling_prompt,
-        llm=default_llm,
+        llm=llm,
         verbose=verbose
     )
 
