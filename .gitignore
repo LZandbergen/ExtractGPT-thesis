@@ -5,7 +5,7 @@
 /task_run_1/
 /deprecated/
 /meta_models/
-/runs/
+runs/
 /cache/
 logs/
 *.faiss

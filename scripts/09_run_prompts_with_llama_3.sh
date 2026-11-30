@@ -7,12 +7,30 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=10G
 #SBATCH --gres=gpu:1
+#SBATCH --exclude=cn104
 #SBATCH --time=1:00:00
 #SBATCH --output=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.out
 #SBATCH --error=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.err
 
-# export CUDA_VISIBLE_DEVICES=0
 source /vol/csedu-nobackup/project/lzandbergen/ExtractGPT/.Extract_venv/bin/activate
+
+# Check if the script is running on a GPU node
+echo "Node: $(hostname)"
+echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}"
+nvidia-smi
+python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available(), torch.cuda.device_count())'
+
+python - <<'PY'
+import os
+import torch
+
+print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
+print("PyTorch:", torch.__version__, "built for CUDA:", torch.version.cuda)
+print("Device count:", torch.cuda.device_count())
+torch.cuda.init()
+print("Device:", torch.cuda.get_device_name(0))
+print("Test tensor:", torch.ones(1, device="cuda"))
+PY
 
 # Run experiments using training data
 datasets=( "ae-110k" )
