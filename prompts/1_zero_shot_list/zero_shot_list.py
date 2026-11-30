@@ -26,7 +26,8 @@ from pieutils.preprocessing import update_task_dict_from_test_set
 @click.option('--dataset', default='oa-mine', help='Dataset Name')
 @click.option('--model', default='gpt-3.5-turbo-0613', help='Model name')
 @click.option('--verbose', default=True, help='Verbose mode')
-def main(dataset, model, verbose):
+@click.option('--limit', default=None, type=click.IntRange(min=1), help='Test run on N random examples')
+def main(dataset, model, verbose, limit):
     # Load task template
     with open('prompts/task_template.json', 'r') as f:
         task_dict = json.load(f)
@@ -42,6 +43,12 @@ def main(dataset, model, verbose):
 
     # Load examples into task dict
     task_dict = update_task_dict_from_test_set(task_dict)
+
+    # Optional test run on a fixed random subset. Without --limit the full test set is used.
+    if limit is not None:
+        n = min(limit, len(task_dict['examples']))
+        task_dict['examples'] = random.Random(42).sample(task_dict['examples'], n)
+        task_dict['task_name'] += f'_test{n}'  # Keep test results separate from full runs
 
     # Initialize model
     task_dict['model'] = model
@@ -59,7 +66,7 @@ def main(dataset, model, verbose):
                 "text-generation", model=model, tokenizer=tokenizer, max_new_tokens=256, temperature=0, top_p=0.95)
             llm = HuggingFacePipeline(pipeline=pipe)
         elif 'SOLAR' in task_dict['model']:
-            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/ceph/alebrink/cache")
+            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
                 task_dict['model'],
                 device_map="auto",
@@ -73,10 +80,10 @@ def main(dataset, model, verbose):
             llm = HuggingFacePipeline(pipeline=pipe)
         elif 'Meta-Llama-3' in task_dict['model']:
 
-            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/ceph/alebrink/cache")
+            tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
                 task_dict['model'],
-                cache_dir="/ceph/alebrink/cache",
+                cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache",
                 torch_dtype=torch.float16,
                 device_map="auto",
             )

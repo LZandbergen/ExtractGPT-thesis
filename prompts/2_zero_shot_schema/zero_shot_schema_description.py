@@ -98,7 +98,7 @@ def main(dataset, model, verbose, schema_type):
         else:
             print('Unknown model!')
 
-    default_llm = ChatOpenAI(model_name='gpt-3.5-turbo-0613', temperature=0)
+    # default_llm = ChatOpenAI(model_name='gpt-3.5-turbo-0613', temperature=0)
 
 
     # Ask LLM to generate meta models for each product category and attribute
@@ -122,7 +122,7 @@ def main(dataset, model, verbose, schema_type):
 
         chain = LLMChain(
             prompt=prompt_meta_model,
-            llm=default_llm,
+            llm=llm,
             verbose=verbose
         )
 

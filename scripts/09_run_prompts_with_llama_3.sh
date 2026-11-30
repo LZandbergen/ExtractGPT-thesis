@@ -8,7 +8,7 @@
 #SBATCH --mem=10G
 #SBATCH --gres=gpu:1
 #SBATCH --exclude=cn104
-#SBATCH --time=1:00:00
+#SBATCH --time=4:00:00
 #SBATCH --output=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.out
 #SBATCH --error=/vol/csedu-nobackup/project/lzandbergen/logs/myjob-%j.err
 
@@ -17,23 +17,9 @@ source /vol/csedu-nobackup/project/lzandbergen/ExtractGPT/.Extract_venv/bin/acti
 # Check if the script is running on a GPU node
 echo "Node: $(hostname)"
 echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-unset}"
-nvidia-smi
-python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.cuda.is_available(), torch.cuda.device_count())'
-
-python - <<'PY'
-import os
-import torch
-
-print("CUDA_VISIBLE_DEVICES:", os.environ.get("CUDA_VISIBLE_DEVICES"))
-print("PyTorch:", torch.__version__, "built for CUDA:", torch.version.cuda)
-print("Device count:", torch.cuda.device_count())
-torch.cuda.init()
-print("Device:", torch.cuda.get_device_name(0))
-print("Test tensor:", torch.ones(1, device="cuda"))
-PY
 
 # Run experiments using training data
-datasets=( "ae-110k" )
+datasets=( "oa-mine" "ae-110k" )
 model="gpt-4-1106-preview" # "gpt-4-0613" ,
 shots=( 10 )
 percentages=( 0.2 1.0 )
@@ -69,13 +55,13 @@ train_percentage=0.2
 for dataset in "${datasets[@]}"
 do
     mkdir -p "logs/${dataset}"
-    #python prompts/1_zero_shot_list/zero_shot_list.py --dataset $dataset --model $model --verbose True > logs/${dataset}/zero_shot_list_${dataset}_${model_name}.log
+    python -u prompts/1_zero_shot_list/zero_shot_list.py --dataset $dataset --model $model --verbose True > logs/${dataset}/zero_shot_list_${dataset}_${model_name}.log
 
     for schema_type in "${schema_types[@]}"
     do
       echo "Running experiments for $dataset,  $model and $schema_type"
-      python prompts/2_zero_shot_schema/zero_shot_schema_description_with_example_values.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True > logs/${dataset}/zero_shot_schema_description_with_example_values_${dataset}_${model_name}_${train_percentage}_${schema_type}.log
-      python prompts/2_zero_shot_schema/zero_shot_schema_description.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True  > logs/${dataset}/zero_shot_schema_description_${dataset}_${model_name}_${schema_type}.log
+      # python prompts/2_zero_shot_schema/zero_shot_schema_description_with_example_values.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True > logs/${dataset}/zero_shot_schema_description_with_example_values_${dataset}_${model_name}_${train_percentage}_${schema_type}.log
+      # python prompts/2_zero_shot_schema/zero_shot_schema_description.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True  > logs/${dataset}/zero_shot_schema_description_${dataset}_${model_name}_${schema_type}.log
 
       #python prompts/2_zero_shot_schema/zero_shot_schema_description_with_example_values.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True
       #python prompts/2_zero_shot_schema/zero_shot_schema_description.py --dataset ${dataset} --model $model --schema_type $schema_type --verbose True
