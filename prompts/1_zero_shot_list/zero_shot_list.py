@@ -78,7 +78,7 @@ def main(dataset, model, verbose, limit):
             pipe = pipeline(
                 "text-generation", model=model, tokenizer=tokenizer, max_new_tokens=256, temperature=0, use_cache=True)
             llm = HuggingFacePipeline(pipeline=pipe)
-        elif 'Meta-Llama-3' in task_dict['model']:
+        elif 'llama' in task_dict['model']:
 
             tokenizer = AutoTokenizer.from_pretrained(task_dict['model'], cache_dir="/vol/csedu-nobackup/project/lzandbergen/ExtractGPT/cache")
             model = AutoModelForCausalLM.from_pretrained(
@@ -128,7 +128,7 @@ def main(dataset, model, verbose, limit):
         if len(input_text) == 0:
             # No input text provided.
             return pred
-        if 'Meta-Llama-3' in task_dict['model']:
+        if 'llama' in task_dict['model']:
             messages = [{"role": "system", "content": prompt.messages[0].content},
                         {"role": "human", "content": prompt.messages[1].format(part=part, attributes=', '.join(task_dict['known_attributes'][category]))},
                         {"role": "human", "content": prompt.messages[2].format(input=input_text)}]
