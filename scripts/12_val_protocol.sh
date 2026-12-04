@@ -18,9 +18,11 @@
 #
 # Usage: sbatch scripts/12_val_protocol.sh train <model> <dataset> [fine-tuning_jsonl.py arguments]
 #        sbatch scripts/12_val_protocol.sh eval  <model> <train_dataset> <epochN|final> <val|test> <eval_dataset>... [-- eval arguments]
+#        sbatch scripts/12_val_protocol.sh zeroshot <model> <dataset> [eval arguments]
 #   model: llama3-8b, qwen3-1.7b, qwen3-4b or qwen3-8b
 #   train  fine-tunes EPOCHS (default 5) epochs on train_split and logs the validation loss after each epoch
 #   eval   evaluates the checkpoint of epoch N (or the final adapter) on the given split of each eval dataset
+#   zeroshot evaluates the base model without an adapter on the test set of the dataset
 # RUN_SUFFIX (environment variable) is appended to the run name, e.g. -smoke.
 set -e
 PROJECT=/vol/csedu-nobackup/project/lzandbergen
@@ -96,6 +98,22 @@ case $mode in
                     --adapter "$adapter" --split "$split" "$@" > "$log"
             fi
         done
+        ;;
+    zeroshot)
+        cd "$PROJECT/ExtractGPT"
+        mkdir -p "logs/$dataset"
+        log="logs/$dataset/vp_zeroshot_test_${dataset}_${model}_${SLURM_JOB_ID}.log"
+        echo "Zero-shot on test of $dataset, log: $log"
+        if [ "$model" = llama3-8b ]; then
+            source "$PROJECT/ExtractGPT/.Extract_venv/bin/activate"
+            srun python -u prompts/1_zero_shot_list/zero_shot_list.py --dataset "$dataset" --model "$base" \
+                --verbose True "$@" > "$log"
+        else
+            source "$PROJECT/.venv-qwen3/bin/activate"
+            export PYTHONPATH=$PROJECT/ExtractGPT HF_HUB_OFFLINE=1
+            srun python -u prompts/1_zero_shot_list/zero_shot_list_qwen3.py --dataset "$dataset" --model "$base" \
+                "$@" > "$log"
+        fi
         ;;
     *) echo "Unknown mode: $mode" >&2; exit 1 ;;
 esac
