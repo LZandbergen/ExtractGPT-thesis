@@ -1,0 +1,5 @@
+model,train_dataset,run,rq1_epoch,rq1_val_micro_f1,rq2_eval_dataset,rq2_epoch,rq2_val_micro_f1
+qwen3-1.7b,oa-mine,qwen3-1.7b-oa-mine-list-2epochs-val-smoke,2,64.0,ae-110k,1,43.48
+qwen3-1.7b,ae-110k,qwen3-1.7b-ae-110k-list-2epochs-val-smoke,1,44.44,oa-mine,2,19.35
+llama3-8b,oa-mine,llama3-8b-oa-mine-list-2epochs-val-smoke,2,68.0,ae-110k,1,53.84
+llama3-8b,ae-110k,llama3-8b-ae-110k-list-2epochs-val-smoke,2,63.64,oa-mine,1,33.34

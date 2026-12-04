@@ -1,0 +1,17 @@
+model,train_dataset,eval_dataset,epoch,checkpoint,val_micro_f1,val_macro_f1
+qwen3-1.7b,oa-mine,oa-mine,1,checkpoint-32,26.09,25.0
+qwen3-1.7b,oa-mine,oa-mine,2,checkpoint-64,64.0,58.33
+qwen3-1.7b,oa-mine,ae-110k,1,checkpoint-32,43.48,35.71
+qwen3-1.7b,oa-mine,ae-110k,2,checkpoint-64,43.48,35.71
+qwen3-1.7b,ae-110k,oa-mine,1,checkpoint-32,13.33,4.17
+qwen3-1.7b,ae-110k,oa-mine,2,checkpoint-64,19.35,6.94
+qwen3-1.7b,ae-110k,ae-110k,1,checkpoint-32,44.44,28.57
+qwen3-1.7b,ae-110k,ae-110k,2,checkpoint-64,42.1,28.57
+llama3-8b,oa-mine,oa-mine,1,checkpoint-32,56.0,52.08
+llama3-8b,oa-mine,oa-mine,2,checkpoint-64,68.0,60.42
+llama3-8b,oa-mine,ae-110k,1,checkpoint-32,53.84,50.0
+llama3-8b,oa-mine,ae-110k,2,checkpoint-64,53.84,50.0
+llama3-8b,ae-110k,oa-mine,1,checkpoint-32,33.34,20.83
+llama3-8b,ae-110k,oa-mine,2,checkpoint-64,32.43,20.83
+llama3-8b,ae-110k,ae-110k,1,checkpoint-32,50.0,35.71
+llama3-8b,ae-110k,ae-110k,2,checkpoint-64,63.64,50.0

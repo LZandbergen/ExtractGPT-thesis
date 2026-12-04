@@ -35,8 +35,8 @@ def update_task_dict_from_file_oa_mine(directory_path, task_dict,  first_n=50):
     return task_dict
 
 
-def update_task_dict_from_test_set(task_dict):
-    """Update task dict from test set."""
+def update_task_dict_from_test_set(task_dict, split='test'):
+    """Update task dict from test set. With split='val' the examples come from val.jsonl instead."""
     directory_path = f'{PROCESSED_DATASETS}/{task_dict["dataset_name"]}/'
     file_path = os.path.join(directory_path, 'test.jsonl')
     task_dict['known_attributes'] = {}
@@ -50,6 +50,17 @@ def update_task_dict_from_test_set(task_dict):
             for attribute in record['target_scores']:
                 if attribute not in task_dict['known_attributes'][record['category']]:
                     task_dict['known_attributes'][record['category']].append(attribute)
+
+    if split != 'test':
+        # Evaluate on another split (e.g. val.jsonl) but keep the attribute lists from the test set,
+        # so the prompts are identical to the ones used for fine-tuning and testing.
+        task_dict['examples'] = []
+        with open(os.path.join(directory_path, f'{split}.jsonl'), 'r') as f:
+            for line in f.readlines():
+                record = json.loads(line)
+                if record['category'] not in task_dict['known_attributes']:
+                    raise ValueError(f"Category {record['category']} of {split}.jsonl is not in the test set")
+                task_dict['examples'].append(record)
 
     return task_dict
 

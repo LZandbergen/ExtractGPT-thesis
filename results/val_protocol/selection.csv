@@ -1,0 +1,9 @@
+model,train_dataset,run,rq1_epoch,rq1_val_micro_f1,rq2_eval_dataset,rq2_epoch,rq2_val_micro_f1
+llama3-8b,oa-mine,llama3-8b-oa-mine-list-5epochs-val,3,85.07,ae-110k,2,48.87
+llama3-8b,ae-110k,llama3-8b-ae-110k-list-5epochs-val,5,86.32,oa-mine,4,35.31
+qwen3-1.7b,oa-mine,qwen3-1.7b-oa-mine-list-5epochs-val,4,82.48,ae-110k,2,47.44
+qwen3-1.7b,ae-110k,qwen3-1.7b-ae-110k-list-5epochs-val,5,85.2,oa-mine,4,33.86
+qwen3-4b,oa-mine,qwen3-4b-oa-mine-list-5epochs-val,4,84.62,ae-110k,2,45.05
+qwen3-4b,ae-110k,qwen3-4b-ae-110k-list-5epochs-val,4,86.62,oa-mine,5,35.29
+qwen3-8b,oa-mine,qwen3-8b-oa-mine-list-5epochs-val,3,85.05,ae-110k,4,43.73
+qwen3-8b,ae-110k,qwen3-8b-ae-110k-list-5epochs-val,5,86.87,oa-mine,4,41.76

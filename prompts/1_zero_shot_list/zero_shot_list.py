@@ -20,6 +20,7 @@ from pieutils import create_pydanctic_models_from_known_attributes, save_populat
 from pieutils.evaluation import evaluate_predictions
 from pieutils.fusion import fuse_models
 from pieutils.preprocessing import update_task_dict_from_test_set
+from pieutils.timing import GenerationTimer, Stopwatch
 
 
 @click.command()
@@ -27,7 +28,8 @@ from pieutils.preprocessing import update_task_dict_from_test_set
 @click.option('--model', default='gpt-3.5-turbo-0613', help='Model name')
 @click.option('--verbose', default=True, help='Verbose mode')
 @click.option('--limit', default=None, type=click.IntRange(min=1), help='Test run on N random examples')
-def main(dataset, model, verbose, limit):
+@click.option('--split', default='test', type=click.Choice(['test', 'val']), help='Evaluate on test.jsonl or val.jsonl')
+def main(dataset, model, verbose, limit, split):
     # Load task template
     with open('prompts/task_template.json', 'r') as f:
         task_dict = json.load(f)
@@ -42,7 +44,9 @@ def main(dataset, model, verbose, limit):
     task_dict['timestamp'] = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
     # Load examples into task dict
-    task_dict = update_task_dict_from_test_set(task_dict)
+    task_dict = update_task_dict_from_test_set(task_dict, split=split)
+    if split != 'test':
+        task_dict['task_name'] += f'_{split}'  # Keep validation results separate from test results
 
     # Optional test run on a fixed random subset. Without --limit the full test set is used.
     if limit is not None:
@@ -52,6 +56,8 @@ def main(dataset, model, verbose, limit):
 
     # Initialize model
     task_dict['model'] = model
+    timer = GenerationTimer()  # Only filled for the 'llama' branch
+    load_watch = Stopwatch().__enter__()
     if 'gpt-3' in task_dict['model'] or 'gpt-4' in task_dict['model']:
         llm = ChatOpenAI(model_name=task_dict['model'], temperature=0)
     else:
@@ -105,6 +111,8 @@ def main(dataset, model, verbose, limit):
 
         else:
             print('Unknown model!')
+    load_watch.__exit__(None, None, None)
+    timer.model_load_seconds = load_watch.seconds
 
     # Save populated task and make sure that it is saved in the correct folder!
     save_populated_task(task_dict['task_name'], task_dict)
@@ -139,13 +147,19 @@ def main(dataset, model, verbose, limit):
                 add_generation_prompt=True
             )
 
-            hf_outputs = hf_pipeline(hf_prompt, max_new_tokens=256,
-                                  eos_token_id=terminators,
-                                  do_sample=True,
-                                  temperature=0.1,
-                                  top_p=0.9
-                                  )
+            # The timing includes the pipeline's own tokenization and decoding of this one prompt
+            with Stopwatch() as watch:
+                hf_outputs = hf_pipeline(hf_prompt, max_new_tokens=256,
+                                      eos_token_id=terminators,
+                                      do_sample=True,
+                                      temperature=0.1,
+                                      top_p=0.9
+                                      )
             response = hf_outputs[0]["generated_text"][len(hf_prompt):]
+            # Token counts are taken afterwards by re-tokenizing; the end-of-turn token is not counted
+            timer.record(watch.seconds,
+                         len(hf_pipeline.tokenizer(hf_prompt, add_special_tokens=False)['input_ids']),
+                         len(hf_pipeline.tokenizer(response, add_special_tokens=False)['input_ids']))
             print(response)
 
         else:
@@ -237,6 +251,8 @@ def main(dataset, model, verbose, limit):
 
     # Calculate recall, precision and f1
     task_dict['results'] = evaluate_predictions(preds, task_dict)
+    if timer.records:
+        timer.store(task_dict, dtype='float16')
     # Save populated task and make sure that it is saved in the correct folder!
     save_populated_task(task_dict['task_name'], task_dict)
 
