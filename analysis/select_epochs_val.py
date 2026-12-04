@@ -118,6 +118,7 @@ def main():
         sys.exit(1)
 
     if args.submit:
+        test_jobs = []
         for s in selections:
             for rq, epoch, test_dataset in [('rq1', s['rq1_epoch'], s['train_dataset']),
                                             ('rq2', s['rq2_epoch'], s['rq2_eval_dataset'])]:
@@ -127,7 +128,15 @@ def main():
                 if args.eval_args:
                     command += ['--'] + shlex.split(args.eval_args)
                 job_id = subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+                test_jobs.append(job_id)
                 print(f'Submitted {job_id}: {" ".join(command[2:])}')
+
+        # afterany: also runs when a test job failed, and then reports what is missing
+        command = ['sbatch', '--parsable', f'--dependency=afterany:{":".join(test_jobs)}',
+                   f'--job-name=collect{args.run_suffix}', 'scripts/12_collect_test_results.sh',
+                   f'--run_suffix={args.run_suffix}'] + (['--allow_limit'] if args.allow_limit else [])
+        job_id = subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+        print(f'Submitted {job_id}: collect the test results into {out_dir}/test_results.csv')
 
 
 if __name__ == '__main__':
