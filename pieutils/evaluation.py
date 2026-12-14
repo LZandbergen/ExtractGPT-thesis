@@ -66,6 +66,44 @@ def calculate_evaluation_metrics_multiple_attributes(targets, preds, categories,
     return eval_dict
 
 
+def classify_example_attributes(target, pred, attributes):
+    """Per-attribute class (nn, nv, vn, vc, vw) of one example, for logging.
+
+    Uses the same rules as calculate_evaluation_metrics_multiple_attributes, which computes the scores:
+    pred is the JSON string that is scored ('' if the response could not be parsed). Attributes of the
+    category that are not in the target are not scored there; they get class None here.
+
+    Returns:
+        list: One dict per attribute with keys attribute, target, prediction and class.
+    """
+    rows = []
+    for attribute in attributes:
+        try:
+            prediction = json.loads(pred)[attribute] if attribute in json.loads(pred) else None
+            prediction = prediction if prediction != "n/a" and prediction != "None" else None
+        except:
+            prediction = None
+
+        if attribute not in target:
+            rows.append({'attribute': attribute, 'target': None, 'prediction': prediction, 'class': None})
+            continue
+
+        target_values = [value.strip() if value != "n/a" else None for value in target[attribute]]
+        if target_values[0] is None and prediction is None:
+            eval_class = NN
+        elif target_values[0] is None and prediction is not None:
+            eval_class = NV
+        elif target_values[0] is not None and prediction is None:
+            eval_class = VN
+        elif prediction in target_values:
+            eval_class = VC
+        else:
+            eval_class = VW
+        rows.append({'attribute': attribute, 'target': list(target[attribute]), 'prediction': prediction,
+                     'class': eval_class})
+    return rows
+
+
 def calculate_recall_precision_f1_multiple_attributes(targets, preds, categories, known_attributes):
     """Calculate recall, precision and f1 for the extractions."""
     unique_categories = list(set(categories))

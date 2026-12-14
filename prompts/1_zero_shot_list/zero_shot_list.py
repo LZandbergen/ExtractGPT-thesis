@@ -17,7 +17,8 @@ from tqdm import tqdm
 from transformers import AutoTokenizer, AutoModelForCausalLM, pipeline
 
 from pieutils import create_pydanctic_models_from_known_attributes, save_populated_task, parse_llm_response_to_json
-from pieutils.evaluation import evaluate_predictions
+from pieutils.evaluation import evaluate_predictions, classify_example_attributes, calculate_micro_scores, \
+    NN, NV, VN, VC, VW
 from pieutils.fusion import fuse_models
 from pieutils.preprocessing import update_task_dict_from_test_set
 from pieutils.timing import GenerationTimer, Stopwatch
@@ -29,7 +30,9 @@ from pieutils.timing import GenerationTimer, Stopwatch
 @click.option('--verbose', default=True, help='Verbose mode')
 @click.option('--limit', default=None, type=click.IntRange(min=1), help='Test run on N random examples')
 @click.option('--split', default='test', type=click.Choice(['test', 'val']), help='Evaluate on test.jsonl or val.jsonl')
-def main(dataset, model, verbose, limit, split):
+@click.option('--log_metrics', default=False, type=bool,
+              help='Metrics investigation: log text, targets, response and VC/VW/VN/NV/NN per example')
+def main(dataset, model, verbose, limit, split, log_metrics):
     # Load task template
     with open('prompts/task_template.json', 'r') as f:
         task_dict = json.load(f)
@@ -53,6 +56,10 @@ def main(dataset, model, verbose, limit, split):
         n = min(limit, len(task_dict['examples']))
         task_dict['examples'] = random.Random(42).sample(task_dict['examples'], n)
         task_dict['task_name'] += f'_test{n}'  # Keep test results separate from full runs
+    if log_metrics:
+        if dataset in ('mave', 'mave_v2'):
+            raise click.UsageError('--log_metrics is not supported for mave')
+        task_dict['task_name'] += '_mi'  # Keep metrics-investigation runs out of the collected test results
 
     # Initialize model
     task_dict['model'] = model
@@ -131,8 +138,11 @@ def main(dataset, model, verbose, limit, split):
         verbose=verbose
     )
 
+    last_response = {'text': None}  # Raw response of the last call, for --log_metrics
+
     def select_and_run_llm(category, input_text, part='title'):
         pred = None
+        last_response['text'] = None
         if len(input_text) == 0:
             # No input text provided.
             return pred
@@ -160,10 +170,12 @@ def main(dataset, model, verbose, limit, split):
             timer.record(watch.seconds,
                          len(hf_pipeline.tokenizer(hf_prompt, add_special_tokens=False)['input_ids']),
                          len(hf_pipeline.tokenizer(response, add_special_tokens=False)['input_ids']))
-            print(response)
+            if not log_metrics:
+                print(response)
 
         else:
             response = chain.run(input=input_text, attributes=', '.join(task_dict['known_attributes'][category]), part=part)
+        last_response['text'] = response
 
         try:
             if "```json" in response:
@@ -173,7 +185,7 @@ def main(dataset, model, verbose, limit, split):
 
             # Convert json string into pydantic model
             pred = pydantic_models[category](**json.loads(response))
-            if verbose:
+            if verbose and not log_metrics:
                 json_response = json.loads(response)
                 print(json_response)
         except ValidationError as valError:
@@ -191,6 +203,43 @@ def main(dataset, model, verbose, limit, split):
             print('Response: ')
             print(response)
         return pred
+
+    metric_rows = []  # Per example: the attribute rows of classify_example_attributes
+    metric_totals = {VC: 0, VW: 0, VN: 0, NV: 0, NN: 0}
+
+    def format_counts(counts):
+        return '  '.join(f'{c.upper()}={counts[c]}' for c in (VC, VW, VN, NV, NN))
+
+    def log_example_metrics(i, example, response, pred):
+        # pred.json() is exactly the string that evaluate_predictions scores
+        pred_json = pred.json() if pred is not None else ''
+        rows = classify_example_attributes(example['target_scores'], pred_json,
+                                           task_dict['known_attributes'][example['category']])
+        counts = {c: 0 for c in metric_totals}
+        for row in rows:
+            if row['class'] is not None:
+                counts[row['class']] += 1
+                metric_totals[row['class']] += 1
+
+        def show(value, empty):
+            return empty if value is None else (' | '.join(value) if isinstance(value, list) else str(value))
+
+        print('=' * 100)
+        print(f"MI example {i + 1}/{len(task_dict['examples'])}  category: {example['category']}")
+        print(f"Product text : {example['input']}")
+        print(f"Expected     : {json.dumps({a: list(v) for a, v in example['target_scores'].items()}, ensure_ascii=False)}")
+        print('Model output :')
+        print('    ' + (response.strip().replace('\n', '\n    ') if response else '<no response>'))
+        print(f"Parsed       : {pred_json if pred_json else '<not parsed: every scored attribute counts as no prediction>'}")
+        width = max(len(r['attribute']) for r in rows) + 2
+        print(f"    {'Attribute':<{width}}{'Class':<10}{'Expected':<40}Predicted")
+        for row in rows:
+            label = row['class'].upper() if row['class'] is not None else 'unscored'
+            print(f"    {row['attribute']:<{width}}{label:<10}{show(row['target'], '(not in target)'):<40}"
+                  f"{show(row['prediction'], 'n/a')}")
+        print(f"MI counts    : {format_counts(counts)}")
+        print(f"MI running   : {format_counts(metric_totals)}")
+        return rows
 
     with get_openai_callback() as cb:
         # Mave dataset has multiple sources. We need to iterate over all of them.
@@ -242,6 +291,12 @@ def main(dataset, model, verbose, limit, split):
                 if verbose:
                     print(pred)
                 preds.append(pred)
+        elif log_metrics:
+            preds = []
+            for i, example in enumerate(tqdm(task_dict['examples'], disable=not verbose)):
+                pred = select_and_run_llm(example['category'], example['input'])
+                preds.append(pred)
+                metric_rows.append(log_example_metrics(i, example, last_response['text'], pred))
         else:
             preds = [select_and_run_llm(example['category'], example['input']) for example in
                      tqdm(task_dict['examples'], disable=not verbose)]
@@ -251,6 +306,20 @@ def main(dataset, model, verbose, limit, split):
 
     # Calculate recall, precision and f1
     task_dict['results'] = evaluate_predictions(preds, task_dict)
+    if log_metrics:
+        # evaluate_predictions rebuilt the examples, so the classes are added afterwards
+        for example, rows in zip(task_dict['examples'], metric_rows):
+            example['metric_classes'] = rows
+        task_dict['metric_class_totals'] = dict(metric_totals)
+        precision, recall, f1 = calculate_micro_scores(metric_totals)
+        official = task_dict['results']['micro']
+        print('=' * 100)
+        print(f"MI totals    : {format_counts(metric_totals)}")
+        print('MI micro     : precision = VC / (VC + VW + NV), recall = VC / (VC + VW + VN)')
+        print(f"MI micro     : precision {precision}, recall {recall}, f1 {f1}")
+        same = (precision, recall, f1) == (official['micro_precision'], official['micro_recall'], official['micro_f1'])
+        print(f"MI check     : {'matches' if same else 'DIFFERS FROM'} the official scores {official}")
+        # NN is not part of any score; the official count leaves out attribute-category pairs with only NN
     if timer.records:
         timer.store(task_dict, dtype='float16')
     # Save populated task and make sure that it is saved in the correct folder!
