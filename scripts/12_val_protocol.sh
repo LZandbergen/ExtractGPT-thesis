@@ -44,13 +44,36 @@ run=${model}-${dataset}-list-${EPOCHS}epochs-val${RUN_SUFFIX}
 run_dir=$PROJECT/lars-zandbergen-pdf-extraction-main/models/fine-tuned/$run
 echo "Node: $(hostname), mode: $mode, model: $base, run: $run"
 
-# The model needs ~16 GB on the GPU. A GPU that Slurm assigns can already be used by a process outside Slurm
-# (seen on cn105 and cn117 on 2026-12-14); then the model is offloaded to the CPU and the run fails later.
+# The model needs ~16 GB on the GPU. A GPU that Slurm assigns can already be used by processes outside Slurm
+# (2026-12-14: a vLLM server on cn105 and training runs on cn117, from users without Slurm jobs); then the model
+# is offloaded to the CPU and fails, or runs ~5x slower. With GPU_RETRIES>0 a busy GPU makes the job submit
+# itself again RETRY_MINUTES later (environment variables are passed on), otherwise it stops. The next attempt
+# avoids this node (EXCLUDE itself is unchanged), so attempts alternate between nodes instead of meeting the same
+# busy GPU: Slurm tends to hand out the same free-looking GPU again.
+ORIG_ARGS=("$mode" "$model" "$dataset" "$@")
 check_gpu() {
-    local free
+    local free util
     free=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)
-    echo "GPU: $(nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv,noheader | head -1), free ${free} MiB"
-    [ "${free:-0}" -ge "${MIN_FREE_MIB:-18000}" ] || { echo "Not enough free GPU memory on the assigned GPU, stopping" >&2; exit 3; }
+    util=$(for i in 1 2 3; do nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1; sleep 1; done | sort -n | head -1)
+    echo "GPU: $(nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv,noheader | head -1), free ${free} MiB, utilization ${util}%"
+    if [ "${free:-0}" -ge "${MIN_FREE_MIB:-18000}" ] && [ "${util:-100}" -le "${MAX_UTIL:-30}" ]; then return; fi
+    echo "The assigned GPU is in use by other processes" >&2
+    if [ "${GPU_RETRIES:-0}" -gt 0 ]; then
+        export GPU_RETRIES=$((GPU_RETRIES - 1))
+        local out=$PROJECT/logs/${LOG_PREFIX}-%x-%j
+        sbatch --begin=now+${RETRY_MINUTES:-30}minutes --job-name="$SLURM_JOB_NAME" --gres=gpu:1 --time="${JOB_TIME:-2:00:00}" \
+            --exclude="${EXCLUDE:-cn104},$(hostname -s)" --output="$out.out" --error="$out.err" \
+            "$PROJECT/ExtractGPT/scripts/12_val_protocol.sh" "${ORIG_ARGS[@]}"
+        echo "Submitted again in ${RETRY_MINUTES:-30} minutes, $GPU_RETRIES retries left" >&2
+    fi
+    exit 3
+}
+# Logs every GPU_MONITOR_MINUTES (default 10) what runs on the assigned GPU, to explain slow runs afterwards
+start_gpu_monitor() {
+    ( while sleep $((${GPU_MONITOR_MINUTES:-10} * 60)); do
+        echo "[gpu-monitor $(date +%H:%M)] $(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader | head -1)" \
+             "| processes: $(nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader | tr '\n' ';')"
+    done ) &
 }
 
 case $mode in
@@ -91,6 +114,7 @@ case $mode in
         echo "Adapter: $adapter"
 
         check_gpu
+        start_gpu_monitor
         cd "$PROJECT/ExtractGPT"
         if [ "$model" = llama3-8b ]; then
             source "$PROJECT/ExtractGPT/.Extract_venv/bin/activate"
@@ -113,6 +137,7 @@ case $mode in
         ;;
     zeroshot)
         check_gpu
+        start_gpu_monitor
         cd "$PROJECT/ExtractGPT"
         mkdir -p "logs/$dataset"
         log="logs/$dataset/${LOG_PREFIX}_zeroshot_test_${dataset}_${model}_${SLURM_JOB_ID}.log"
